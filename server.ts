@@ -7,8 +7,6 @@ const { Pool: PoolClass } = pg;
 import path from "path";
 import { fileURLToPath } from "url";
 import bcrypt from "bcryptjs";
-import googleapis from "googleapis";
-const { google } = googleapis;
 import fs from "fs";
 import { Readable } from "stream";
 import { parse, isValid, format, addDays } from "date-fns";
@@ -859,33 +857,6 @@ async function initDb() {
   }
 }
 
-// Google OAuth2 Config
-const oauth2Client = new google.auth.OAuth2(
-  process.env.GOOGLE_CLIENT_ID,
-  process.env.GOOGLE_CLIENT_SECRET,
-  `${process.env.APP_URL}/auth/google/callback`
-);
-
-let googleTokens: any = null;
-
-async function loadGoogleTokens() {
-  const row = await db.queryOne("SELECT value FROM settings WHERE key = 'google_tokens'");
-  if (row) {
-    googleTokens = JSON.parse(row.value);
-    oauth2Client.setCredentials(googleTokens);
-  }
-}
-
-async function saveGoogleTokens(tokens: any) {
-  googleTokens = tokens;
-  const value = JSON.stringify(tokens);
-  if (isPostgres) {
-    await db.run("INSERT INTO settings (key, value) VALUES ('google_tokens', ?) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [value]);
-  } else {
-    await db.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('google_tokens', ?)", [value]);
-  }
-}
-
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
@@ -907,33 +878,6 @@ async function startServer() {
       res.status(403).json({ error: "Acesso negado. Apenas administradores podem realizar esta ação." });
     }
   };
-
-  // Google Auth
-  app.get("/api/auth/google/url", (req, res) => {
-    const url = oauth2Client.generateAuthUrl({
-      access_type: 'offline',
-      scope: ['https://www.googleapis.com/auth/drive.file'],
-      prompt: 'consent'
-    });
-    res.json({ url });
-  });
-
-  app.get("/auth/google/callback", async (req, res) => {
-    const { code } = req.query;
-    try {
-      const { tokens } = await oauth2Client.getToken(code as string);
-      await saveGoogleTokens(tokens);
-      oauth2Client.setCredentials(tokens);
-      res.send(`<html><body><script>if(window.opener){window.opener.postMessage({type:'OAUTH_AUTH_SUCCESS',provider:'google'},'*');window.close();}else{window.location.href='/';}</script></body></html>`);
-    } catch (error) {
-      console.error("Erro no callback do Google:", error);
-      res.status(500).send("Erro na autenticação");
-    }
-  });
-
-  app.get("/api/sync/google-drive/status", (req, res) => {
-    res.json({ connected: !!googleTokens });
-  });
 
   app.post("/api/factory-reset", requireAdmin, async (req, res) => {
     try {
@@ -964,25 +908,6 @@ async function startServer() {
     } catch (error: any) {
       console.error("Erro no factory reset:", error);
       res.status(500).json({ error: "Erro ao resetar o sistema: " + error.message });
-    }
-  });
-
-  app.post("/api/sync/google-drive/backup", async (req, res) => {
-    if (isPostgres) return res.status(400).json({ error: "Backup via Google Drive só disponível em modo SQLite local." });
-    if (!googleTokens) return res.status(401).json({ error: "Google Drive não conectado" });
-
-    try {
-      oauth2Client.setCredentials(googleTokens);
-      const drive = google.drive({ version: 'v3', auth: oauth2Client });
-      const tempBackupPath = path.join(_dirname, "obra_control_temp.db");
-      await db.backup(tempBackupPath);
-      
-      const media = { mimeType: 'application/x-sqlite3', body: fs.createReadStream(tempBackupPath) };
-      await drive.files.create({ requestBody: { name: 'obra_control_backup.db' }, media: media });
-      fs.unlinkSync(tempBackupPath);
-      res.json({ success: true });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
     }
   });
 
@@ -2836,7 +2761,6 @@ async function startServer() {
       await connectToDatabase();
       await initDb();
       console.log("✅ Database initialized successfully");
-      loadGoogleTokens().catch((err) => console.error("❌ Error loading Google tokens:", err));
     } catch (err) {
       console.error("❌ Database initialization error:", err);
     }

@@ -12,13 +12,24 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { UserProfile, UserRole } from '../types';
 
+import {
+  WORKSPACE_SCOPES,
+  setWorkspaceAccessToken,
+  getWorkspaceAccessToken,
+  clearWorkspaceAccessToken,
+} from '../lib/googleWorkspace';
+
 interface AuthContextType {
   currentUser: FirebaseUser | null;
   profile: UserProfile | null;
   loading: boolean;
   isAdmin: boolean;
   isCampo: boolean;
+  hasWorkspaceAuth: boolean;
+  workspaceTokenVersion: number;
   signInWithGoogle: () => Promise<void>;
+  connectGoogleWorkspace: () => Promise<string>;
+  invalidateWorkspaceToken: () => void;
   login: (email: string, pass: string) => Promise<void>;
   register: (email: string, pass: string, name: string, role?: UserRole) => Promise<void>;
   quickLoginAs: (role: UserRole) => Promise<void>;
@@ -29,10 +40,19 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+function createWorkspaceGoogleProvider() {
+  const provider = new GoogleAuthProvider();
+  WORKSPACE_SCOPES.forEach((scope) => provider.addScope(scope));
+  provider.setCustomParameters({ prompt: 'select_account' });
+  return provider;
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasWorkspaceAuth, setHasWorkspaceAuth] = useState<boolean>(() => !!getWorkspaceAccessToken());
+  const [workspaceTokenVersion, setWorkspaceTokenVersion] = useState(0);
 
   const fetchProfile = async (user: FirebaseUser) => {
     try {
@@ -82,7 +102,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setCurrentUser(user);
       if (user) {
         await fetchProfile(user);
+        setHasWorkspaceAuth(!!getWorkspaceAccessToken());
       } else {
+        clearWorkspaceAccessToken();
+        setHasWorkspaceAuth(false);
         setProfile(null);
       }
       setLoading(false);
@@ -92,10 +115,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signInWithGoogle = async () => {
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
+    const provider = createWorkspaceGoogleProvider();
     const result = await signInWithPopup(auth, provider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (credential?.accessToken) {
+      setWorkspaceAccessToken(credential.accessToken);
+      setHasWorkspaceAuth(true);
+      setWorkspaceTokenVersion((v) => v + 1);
+    }
     await fetchProfile(result.user);
+  };
+
+  const connectGoogleWorkspace = async (): Promise<string> => {
+    const provider = createWorkspaceGoogleProvider();
+    const result = await signInWithPopup(auth, provider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (!credential?.accessToken) {
+      throw new Error('Não foi possível obter o token de acesso do Google Workspace.');
+    }
+    setWorkspaceAccessToken(credential.accessToken);
+    setHasWorkspaceAuth(true);
+    setWorkspaceTokenVersion((v) => v + 1);
+    await fetchProfile(result.user);
+    return credential.accessToken;
+  };
+
+  const invalidateWorkspaceToken = () => {
+    clearWorkspaceAccessToken();
+    setHasWorkspaceAuth(false);
   };
 
   const login = async (email: string, pass: string) => {
@@ -176,6 +223,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
+    clearWorkspaceAccessToken();
+    setHasWorkspaceAuth(false);
     await firebaseSignOut(auth);
     setProfile(null);
   };
@@ -197,7 +246,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         isAdmin,
         isCampo,
+        hasWorkspaceAuth,
+        workspaceTokenVersion,
         signInWithGoogle,
+        connectGoogleWorkspace,
+        invalidateWorkspaceToken,
         login,
         register,
         quickLoginAs,

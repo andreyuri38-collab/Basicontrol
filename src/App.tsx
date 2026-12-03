@@ -12,6 +12,7 @@ import { ScheduleView } from './components/ScheduleView';
 import { ProductivityView } from './components/ProductivityView';
 import { FinancialView } from './components/FinancialView';
 import { SettingsView } from './components/SettingsView';
+import { GoogleWorkspaceView } from './components/GoogleWorkspaceView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 
 const MainApp: React.FC = () => {
@@ -76,6 +77,8 @@ const MainApp: React.FC = () => {
             onModalClosed={() => setShowQuickProd(false)}
           />
         )}
+
+        {activeTab === 'workspace' && <GoogleWorkspaceView />}
 
         {activeTab === 'financial' && <FinancialView />}
 

@@ -15,6 +15,7 @@ import {
   Layers,
   Wrench,
   Truck,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 interface DashboardViewProps {
@@ -507,6 +508,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span>Alerta crítico quando previsão &gt; contrato</span>
               </div>
             </div>
+          </div>
+
+          {/* Google Drive & Sheets Quick Card */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+                <span>Google Drive & Sheets</span>
+              </h3>
+              <button
+                onClick={() => onNavigate('workspace')}
+                className="text-xs text-orange-400 hover:text-orange-300 font-semibold flex items-center gap-1"
+              >
+                <span>Abrir</span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed mb-3">
+              Exporte relatórios de frentes e produtividade para o Google Sheets ou organize arquivos da obra no Google Drive.
+            </p>
+            <button
+              onClick={() => onNavigate('workspace')}
+              className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-emerald-300 transition flex items-center justify-center gap-1.5"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Acessar Drive & Planilhas</span>
+            </button>
           </div>
         </div>
       </div>

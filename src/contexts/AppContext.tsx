@@ -306,15 +306,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, [frentes, works, productivityLogs, profile, settings]);
 
+  // Strip undefined values so Firestore setDoc/updateDoc never fail on optional fields
+  const sanitizeFirestoreData = <T extends Record<string, any>>(data: T): T => {
+    const cleaned: Record<string, any> = {};
+    for (const [key, value] of Object.entries(data)) {
+      if (value === undefined) continue;
+      if (Array.isArray(value)) {
+        cleaned[key] = value.filter((item) => item !== undefined);
+      } else if (
+        value !== null &&
+        typeof value === 'object' &&
+        Object.getPrototypeOf(value) === Object.prototype
+      ) {
+        cleaned[key] = sanitizeFirestoreData(value);
+      } else {
+        cleaned[key] = value;
+      }
+    }
+    return cleaned as T;
+  };
+
   // CRUD Implementations
   const createWork = async (workData: Omit<Work, 'id' | 'createdAt'>): Promise<string> => {
     const id = 'work_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-    const newWork: Work = {
+    const newWork = sanitizeFirestoreData<Work>({
       ...workData,
       id,
       createdAt: new Date().toISOString(),
-      createdBy: currentUser?.uid,
-    };
+      ...(currentUser?.uid ? { createdBy: currentUser.uid } : {}),
+    });
     try {
       await setDoc(doc(db, 'works', id), newWork);
       return id;
@@ -326,7 +346,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateWork = async (id: string, updates: Partial<Work>) => {
     try {
-      await updateDoc(doc(db, 'works', id), updates);
+      await updateDoc(doc(db, 'works', id), sanitizeFirestoreData(updates));
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `works/${id}`);
     }
@@ -342,11 +362,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const createFrente = async (frenteData: Omit<Frente, 'id' | 'createdAt'>): Promise<string> => {
     const id = 'frente_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-    const newFrente: Frente = {
+    const newFrente = sanitizeFirestoreData<Frente>({
       ...frenteData,
       id,
       createdAt: new Date().toISOString(),
-    };
+    });
     try {
       await setDoc(doc(db, 'frentes', id), newFrente);
       return id;
@@ -358,7 +378,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateFrente = async (id: string, updates: Partial<Frente>) => {
     try {
-      await updateDoc(doc(db, 'frentes', id), updates);
+      await updateDoc(doc(db, 'frentes', id), sanitizeFirestoreData(updates));
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `frentes/${id}`);
     }
@@ -374,11 +394,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const createEmployee = async (empData: Omit<Employee, 'id' | 'createdAt'>): Promise<string> => {
     const id = 'emp_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-    const newEmp: Employee = {
+    const newEmp = sanitizeFirestoreData<Employee>({
       ...empData,
       id,
       createdAt: new Date().toISOString(),
-    };
+    });
     try {
       await setDoc(doc(db, 'employees', id), newEmp);
       return id;
@@ -390,7 +410,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateEmployee = async (id: string, updates: Partial<Employee>) => {
     try {
-      await updateDoc(doc(db, 'employees', id), updates);
+      await updateDoc(doc(db, 'employees', id), sanitizeFirestoreData(updates));
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `employees/${id}`);
     }
@@ -406,11 +426,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const createEquipment = async (eqData: Omit<Equipment, 'id' | 'createdAt'>): Promise<string> => {
     const id = 'eq_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-    const newEq: Equipment = {
+    const newEq = sanitizeFirestoreData<Equipment>({
       ...eqData,
       id,
       createdAt: new Date().toISOString(),
-    };
+    });
     try {
       await setDoc(doc(db, 'equipments', id), newEq);
       return id;
@@ -422,7 +442,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateEquipment = async (id: string, updates: Partial<Equipment>) => {
     try {
-      await updateDoc(doc(db, 'equipments', id), updates);
+      await updateDoc(doc(db, 'equipments', id), sanitizeFirestoreData(updates));
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `equipments/${id}`);
     }
@@ -438,12 +458,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const createSchedule = async (schData: Omit<Schedule, 'id' | 'createdAt'>): Promise<string> => {
     const id = 'sch_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-    const newSch: Schedule = {
+    const newSch = sanitizeFirestoreData<Schedule>({
       ...schData,
       id,
       createdAt: new Date().toISOString(),
-      createdBy: currentUser?.uid,
-    };
+      ...(currentUser?.uid ? { createdBy: currentUser.uid } : {}),
+    });
     try {
       await setDoc(doc(db, 'schedules', id), newSch);
       return id;
@@ -455,7 +475,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateSchedule = async (id: string, updates: Partial<Schedule>) => {
     try {
-      await updateDoc(doc(db, 'schedules', id), updates);
+      await updateDoc(doc(db, 'schedules', id), sanitizeFirestoreData(updates));
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `schedules/${id}`);
     }
@@ -471,12 +491,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const createProductivityLog = async (logData: Omit<ProductivityLog, 'id' | 'createdAt'>): Promise<string> => {
     const id = 'prod_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-    const newLog: ProductivityLog = {
+    const newLog = sanitizeFirestoreData<ProductivityLog>({
       ...logData,
       id,
       createdAt: new Date().toISOString(),
-      createdBy: currentUser?.uid,
-    };
+      ...(currentUser?.uid ? { createdBy: currentUser.uid } : {}),
+    });
     try {
       await setDoc(doc(db, 'productivity', id), newLog);
       return id;
@@ -488,7 +508,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateProductivityLog = async (id: string, updates: Partial<ProductivityLog>) => {
     try {
-      await updateDoc(doc(db, 'productivity', id), updates);
+      await updateDoc(doc(db, 'productivity', id), sanitizeFirestoreData(updates));
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `productivity/${id}`);
     }
@@ -504,12 +524,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const createFinancialEntry = async (finData: Omit<FinancialEntry, 'id' | 'createdAt'>): Promise<string> => {
     const id = 'fin_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-    const newFin: FinancialEntry = {
+    const newFin = sanitizeFirestoreData<FinancialEntry>({
       ...finData,
       id,
       createdAt: new Date().toISOString(),
-      createdBy: currentUser?.uid,
-    };
+      ...(currentUser?.uid ? { createdBy: currentUser.uid } : {}),
+    });
     try {
       await setDoc(doc(db, 'financial', id), newFin);
       return id;
@@ -521,7 +541,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateFinancialEntry = async (id: string, updates: Partial<FinancialEntry>) => {
     try {
-      await updateDoc(doc(db, 'financial', id), updates);
+      await updateDoc(doc(db, 'financial', id), sanitizeFirestoreData(updates));
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `financial/${id}`);
     }
@@ -536,7 +556,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateSettings = async (updates: Partial<CompanySettings>) => {
-    const merged = { ...settings, ...updates, updatedAt: new Date().toISOString() };
+    const merged = sanitizeFirestoreData({ ...settings, ...updates, updatedAt: new Date().toISOString() });
     try {
       await setDoc(doc(db, 'settings', 'company'), merged, { merge: true });
       setSettings(merged);

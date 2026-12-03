@@ -9,6 +9,7 @@ import {
   DollarSign,
   Settings,
   Wrench,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 export type NavTab =
@@ -18,6 +19,7 @@ export type NavTab =
   | 'equipments'
   | 'schedules'
   | 'productivity'
+  | 'workspace'
   | 'financial'
   | 'settings';
 
@@ -36,6 +38,7 @@ export const Navigation: React.FC<NavigationProps> = ({ activeTab, setActiveTab 
     { id: 'equipments', label: 'Equipamentos', icon: Wrench },
     { id: 'employees', label: 'Equipe', icon: Users },
     { id: 'productivity', label: 'Produtividade', icon: TrendingUp },
+    { id: 'workspace', label: 'Drive & Sheets', icon: FileSpreadsheet },
     { id: 'financial', label: 'Financeiro', icon: DollarSign, adminOnly: true },
     { id: 'settings', label: 'Ajustes', icon: Settings, adminOnly: true },
   ];
@@ -70,7 +73,7 @@ export const Navigation: React.FC<NavigationProps> = ({ activeTab, setActiveTab 
 
       {/* Mobile Sticky Bottom Navigation (Mobile-First 44px+ touch targets) */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-900/98 backdrop-blur-lg border-t border-slate-800 px-1 py-1 safe-area-pb">
-        <div className="flex items-center justify-around">
+        <div className="flex items-center justify-start sm:justify-around overflow-x-auto scrollbar-none gap-1">
           {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -78,7 +81,7 @@ export const Navigation: React.FC<NavigationProps> = ({ activeTab, setActiveTab 
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex flex-col items-center justify-center min-w-[50px] py-1.5 px-1 rounded-xl transition-all ${
+                className={`flex flex-col items-center justify-center flex-shrink-0 min-w-[60px] py-1.5 px-1.5 rounded-xl transition-all ${
                   isActive
                     ? 'text-orange-500 font-bold'
                     : 'text-slate-400 hover:text-slate-200'
@@ -91,7 +94,7 @@ export const Navigation: React.FC<NavigationProps> = ({ activeTab, setActiveTab 
                 >
                   <Icon className="w-5 h-5" />
                 </div>
-                <span className="text-[10px] mt-0.5 tracking-tight">{tab.label}</span>
+                <span className="text-[10px] mt-0.5 tracking-tight whitespace-nowrap">{tab.label}</span>
               </button>
             );
           })}

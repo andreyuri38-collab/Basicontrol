@@ -212,33 +212,30 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       return;
     }
 
-    const payload = {
+    const payload: Omit<Schedule, 'id' | 'createdAt'> = {
       date: schForm.date,
       workId: schForm.workId,
       frenteId: schForm.frenteId,
       activity: schForm.activity,
       assignedEmployeeIds: schForm.assignedEmployeeIds,
       pumpingEquipmentType: schForm.pumpingEquipmentType,
-      pumpingEquipmentId:
-        schForm.pumpingEquipmentType !== 'nenhum' && schForm.pumpingEquipmentId
-          ? schForm.pumpingEquipmentId
-          : undefined,
-      pumpingCostResponsibility:
-        schForm.pumpingEquipmentType === 'terceirizado'
-          ? schForm.pumpingCostResponsibility
-          : undefined,
-      pumpingSupplier:
-        schForm.pumpingEquipmentType === 'terceirizado' && schForm.pumpingSupplier.trim()
-          ? schForm.pumpingSupplier.trim()
-          : undefined,
-      pumpingCost:
-        schForm.pumpingEquipmentType === 'terceirizado' &&
-        schForm.pumpingCost &&
-        !isNaN(Number(schForm.pumpingCost))
-          ? Number(schForm.pumpingCost)
-          : undefined,
-      notes: schForm.notes.trim() || undefined,
     };
+
+    if (schForm.pumpingEquipmentType !== 'nenhum' && schForm.pumpingEquipmentId) {
+      payload.pumpingEquipmentId = schForm.pumpingEquipmentId;
+    }
+    if (schForm.pumpingEquipmentType === 'terceirizado') {
+      payload.pumpingCostResponsibility = schForm.pumpingCostResponsibility;
+      if (schForm.pumpingSupplier.trim()) {
+        payload.pumpingSupplier = schForm.pumpingSupplier.trim();
+      }
+      if (schForm.pumpingCost && !isNaN(Number(schForm.pumpingCost))) {
+        payload.pumpingCost = Number(schForm.pumpingCost);
+      }
+    }
+    if (schForm.notes.trim()) {
+      payload.notes = schForm.notes.trim();
+    }
 
     if (editingSchedule) {
       await updateSchedule(editingSchedule.id, payload);
